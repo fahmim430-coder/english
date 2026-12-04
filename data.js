@@ -23,7 +23,7 @@ window.ENGLISH_DAYS = [
     { en: "I am learning English for my job.", ar: "أتعلم الإنجليزية من أجل عملي." },
     { en: "I like drinking coffee in the morning.", ar: "أحب شرب القهوة في الصباح." },
     { en: "I go to the gym three times a week.", ar: "أذهب إلى النادي ثلاث مرات في الأسبوع." },
-    { en: "My favorite food is Kabsa.", ar: "أكملتي المفضلة هي الكبسة." },
+    { en: "My favorite food is Kabsa.", ar: "أكلتي المفضلة هي الكبسة." },
     { en: "I enjoy watching videos at night.", ar: "أستمتع بمشاهدة المقاطع في الليل." },
     { en: "I speak Arabic and a little English.", ar: "أتحدث العربية وقليل من الإنجليزية." },
     { en: "I want to improve my English every day.", ar: "أريد تحسين إنجليزيتي كل يوم." },
