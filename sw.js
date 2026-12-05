@@ -1,4 +1,4 @@
-var CACHE = "engdaily-v1";
+var CACHE = "engdaily-v2";
 var ASSETS = [
   "./",
   "./index.html",
@@ -20,14 +20,12 @@ self.addEventListener("activate", function (e) {
 self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET") return;
   e.respondWith(
-    caches.match(e.request).then(function (hit) {
-      return hit || fetch(e.request).then(function (resp) {
-        if (resp && resp.ok && e.request.url.indexOf(self.location.origin) === 0) {
-          var copy = resp.clone();
-          caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
-        }
-        return resp;
-      });
-    })
+    fetch(e.request).then(function (resp) {
+      if (resp && resp.ok && e.request.url.indexOf(self.location.origin) === 0) {
+        var copy = resp.clone();
+        caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+      }
+      return resp;
+    }).catch(function () { return caches.match(e.request); })
   );
 });
