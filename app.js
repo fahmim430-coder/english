@@ -195,114 +195,154 @@
 
   /* ---------- Practice flow ---------- */
   function practice(card, micBtn, sentence, key) {
-    if (!SR) {
-      toast("التعرف على الصوت غير مدعوم في هذا المتصفح. على آيفون: استخدم سفاري بنظام iOS 17 أو أحدث.", 4200);
-      return;
-    }
-    if (activeRec) { try { activeRec.stop(); } catch (e) {} return; }
-
-    var rec = new SR();
-    activeRec = rec;
-    rec.lang = "en-US";
-    rec.interimResults = false;
-    rec.maxAlternatives = 3;
-    rec.continuous = false;
-
     var hint = card.querySelector(".recording-hint");
     var result = card.querySelector(".result");
+
+    /* second tap = Stop */
+    if (activeRec && activeRec.card === card) { activeRec.stop(); return; }
+    if (activeRec) { activeRec.stop(); }
+
+    if (!SR) {
+      toast("التعرف على الصوت غير مدعوم في هذا المتصفح. على آيفون: استخدم سفاري.", 4200);
+      return;
+    }
+    if (window.speechSynthesis) speechSynthesis.cancel();
+
+    var session = { card: card, stopped: false, finalText: "", interim: "", rec: null, mr: null, stream: null, chunks: [], mime: "", ended: false };
+    activeRec = session;
+
     result.hidden = true;
     hint.hidden = false;
+    hint.textContent = "🎙️ يسجّل… انطق الجملة ثم اضغط إيقاف";
     micBtn.classList.add("recording");
     micBtn.textContent = "⏹️ إيقاف";
+    var old = card.querySelector(".playback"); if (old) old.remove();
 
-    var finished = false;
-    function cleanup() {
+    function startSR() {
+      if (session.stopped) return;
+      var rec = new SR();
+      session.rec = rec;
+      rec.lang = "en-US";
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 3;
+      rec.onresult = function (ev) {
+        var fin = "", interim = "";
+        for (var i = 0; i < ev.results.length; i++) {
+          var r = ev.results[i];
+          if (r.isFinal) {
+            var best = r[0].transcript, bs = scoreSentence(sentence.en, best).pct;
+            for (var a = 1; a < r.length; a++) {
+              var p = scoreSentence(sentence.en, r[a].transcript).pct;
+              if (p > bs) { bs = p; best = r[a].transcript; }
+            }
+            fin += " " + best;
+          } else interim += " " + r[0].transcript;
+        }
+        session.segFinal = fin; session.segInterim = interim;
+        session.liveText = (session.finalText + " " + fin + " " + interim).trim();
+      };
+      rec.onerror = function (ev) {
+        if (ev && ev.error === "not-allowed") { session.denied = true; toast("الميكروفون محظور. فعّل الإذن من إعدادات المتصفح.", 4200); session.stop(); }
+        else if (ev && ev.error === "network") { session.netErr = true; }
+      };
+      rec.onend = function () {
+        /* iOS ends recognition on short pauses: bank the text and restart until user taps Stop */
+        session.finalText = ((session.finalText + " " + (session.segFinal || "") + " " + (session.segInterim || "")).trim());
+        session.segFinal = ""; session.segInterim = "";
+        if (!session.stopped) { setTimeout(startSR, 120); } else { session.srDone = true; maybeFinish(); }
+      };
+      try { rec.start(); } catch (e) { session.srDone = true; }
+    }
+
+    function startRecorder() {
+      if (!navigator.mediaDevices || !window.MediaRecorder) { session.mrDone = true; return; }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        session.stream = stream;
+        if (session.stopped) { stream.getTracks().forEach(function (t) { t.stop(); }); session.mrDone = true; return; }
+        var mime = "";
+        ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].some(function (m) {
+          if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mime = m; return true; } return false;
+        });
+        try { session.mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e) { session.mrDone = true; return; }
+        session.mime = session.mr.mimeType || mime;
+        session.mr.ondataavailable = function (e) { if (e.data && e.data.size) session.chunks.push(e.data); };
+        session.mr.onstop = function () { session.mrDone = true; maybeFinish(); };
+        session.mr.start();
+      }).catch(function () { session.mrDone = true; });
+    }
+
+    session.stop = function () {
+      if (session.stopped) return;
+      session.stopped = true;
+      micBtn.classList.remove("recording");
+      micBtn.textContent = "⏳ أحلّل…";
+      hint.textContent = "⏳ أحلّل تسجيلك…";
+      try { if (session.mr && session.mr.state !== "inactive") session.mr.stop(); else session.mrDone = true; } catch (e) { session.mrDone = true; }
+      try { if (session.rec) session.rec.stop(); else session.srDone = true; } catch (e) { session.srDone = true; }
+      if (session.stream) session.stream.getTracks().forEach(function (t) { t.stop(); });
+      /* safety: never hang */
+      setTimeout(function () { session.srDone = true; session.mrDone = true; maybeFinish(); }, 2500);
+    };
+
+    function maybeFinish() {
+      if (session.ended || !session.srDone || !session.mrDone) return;
+      session.ended = true;
       activeRec = null;
       hint.hidden = true;
       micBtn.classList.remove("recording");
-      micBtn.textContent = "🎤 جرّب نطقك";
-    }
-    function finish(heardText) {
-      if (finished) return;
-      finished = true;
-      cleanup();
-      if (!heardText) { toast("ما سمعت شي واضح، حاول مرة أخرى"); return; }
-      var sc = scoreSentence(sentence.en, heardText);
-
-      /* persist */
-      state.practiced[key] = true;
-      state.days[dateKey(new Date())] = true;
-      if (state.best[key] == null || sc.pct > state.best[key]) state.best[key] = sc.pct;
-      saveState();
-
-      /* render result */
-      result.hidden = false;
-      var ring = result.querySelector(".score-ring");
-      ring.style.setProperty("--p", sc.pct);
-      ring.style.setProperty("--ring-c", sc.pct >= 85 ? "var(--ok)" : sc.pct >= 60 ? "var(--mid)" : "var(--bad)");
-      result.querySelector(".score-val").textContent = sc.pct + "%";
-      var verdict = result.querySelector(".verdict");
-      if (sc.pct >= 85) verdict.innerHTML = "ممتاز! 🎉<small>نطقك واضح، واصل!</small>";
-      else if (sc.pct >= 60) verdict.innerHTML = "جيد 👍<small>ركّز على الكلمات الحمراء.</small>";
-      else verdict.innerHTML = "حاول مرة أخرى 💪<small>استمع للجملة ببطء ثم أعد المحاولة.</small>";
-      result.querySelector(".heard").textContent = heardText;
-
-      var wc = result.querySelector(".wordcheck");
-      wc.innerHTML = "";
-      /* show original casing from the sentence */
-      var origWords = sentence.en.replace(/[.!?,;:"]/g, "").split(/\s+/).filter(Boolean);
-      sc.words.forEach(function (w, i) {
-        var span = document.createElement("span");
-        span.className = "w " + (sc.flags[i] ? "ok" : "bad");
-        span.textContent = origWords[i] || w;
-        wc.appendChild(span);
-        wc.appendChild(document.createTextNode(" "));
-      });
-      updateBars();
-
-      var badge = card.querySelector(".best-badge");
-      var best = state.best[key];
-      badge.hidden = false;
-      badge.textContent = best >= 85 ? "⭐ " + best + "%" : "أفضل نتيجة: " + best + "%";
-
-      if (sc.pct >= 60) speak("Well done", 1);
-    }
-
-    rec.onresult = function (ev) {
-      var best = "";
-      try {
-        var res = ev.results[0];
-        var top = res[0];
-        best = top.transcript;
-        /* prefer alternative with more target words matched */
-        var bestScore = scoreSentence(sentence.en, best).pct;
-        for (var i = 1; i < res.length; i++) {
-          var p = scoreSentence(sentence.en, res[i].transcript).pct;
-          if (p > bestScore) { bestScore = p; best = res[i].transcript; }
-        }
-      } catch (e) {}
-      finish(best);
-    };
-    rec.onerror = function (ev) {
-      cleanup();
-      if (ev && ev.error === "not-allowed") {
-        toast("الميكروفون محظور. فعّل الإذن من إعدادات المتصفح.", 4200);
-      } else if (ev && ev.error === "no-speech") {
-        toast("ما سمعت صوت، اقترب من الميكروفون وحاول مرة أخرى");
-      } else if (ev && ev.error === "network") {
-        toast("التعرف على الصوت يحتاج إنترنت");
-      } else {
-        toast("صار خطأ في التعرف على الصوت، حاول مرة أخرى");
+      micBtn.textContent = "🎤 سجّل نطقك";
+      var text = (session.finalText || "").replace(/\s+/g, " ").trim();
+      if (session.chunks.length) {
+        var blob = new Blob(session.chunks, { type: session.mime || "audio/mp4" });
+        var au = document.createElement("audio");
+        au.className = "playback"; au.controls = true; au.src = URL.createObjectURL(blob);
+        card.querySelector(".controls").after(au);
       }
-    };
-    rec.onend = function () { if (!finished) { cleanup(); finish(null); } };
+      if (session.denied) return;
+      if (!text) {
+        toast(session.netErr ? "التعرف على الصوت يحتاج إنترنت" : "ما قدرت أفهم الصوت. اقترب من الميكروفون وحاول مرة أخرى. تقدر تسمع تسجيلك تحت.", 4200);
+        return;
+      }
+      showResult(card, sentence, key, text);
+    }
 
-    try { rec.start(); } catch (e) { cleanup(); toast("تعذر تشغيل الميكروفون"); }
-    /* stop when user taps the button again */
-    micBtn.onclick = function () { try { rec.stop(); } catch (e) {} };
-    setTimeout(function restore() {
-      micBtn.onclick = null;
-    }, 100);
+    startSR();
+    startRecorder();
+  }
+
+  function showResult(card, sentence, key, heardText) {
+    var result = card.querySelector(".result");
+    var sc = scoreSentence(sentence.en, heardText);
+    state.practiced[key] = true;
+    state.days[dateKey(new Date())] = true;
+    if (state.best[key] == null || sc.pct > state.best[key]) state.best[key] = sc.pct;
+    saveState();
+    result.hidden = false;
+    var ring = result.querySelector(".score-ring");
+    ring.style.setProperty("--p", sc.pct);
+    ring.style.setProperty("--ring-c", sc.pct >= 85 ? "var(--ok)" : sc.pct >= 60 ? "var(--mid)" : "var(--bad)");
+    result.querySelector(".score-val").textContent = sc.pct + "%";
+    var verdict = result.querySelector(".verdict");
+    if (sc.pct >= 85) verdict.innerHTML = "ممتاز! 🎉<small>نطقك واضح، واصل!</small>";
+    else if (sc.pct >= 60) verdict.innerHTML = "جيد 👍<small>ركّز على الكلمات الحمراء.</small>";
+    else verdict.innerHTML = "حاول مرة أخرى 💪<small>استمع للجملة ببطء ثم أعد المحاولة.</small>";
+    result.querySelector(".heard").textContent = heardText;
+    var wc = result.querySelector(".wordcheck");
+    wc.innerHTML = "";
+    var origWords = sentence.en.replace(/[.!?,;:"]/g, "").split(/\s+/).filter(Boolean);
+    sc.words.forEach(function (w, i) {
+      var span = document.createElement("span");
+      span.className = "w " + (sc.flags[i] ? "ok" : "bad");
+      span.textContent = origWords[i] || w;
+      wc.appendChild(span);
+      wc.appendChild(document.createTextNode(" "));
+    });
+    updateBars();
+    var badge = card.querySelector(".best-badge");
+    var best = state.best[key];
+    badge.hidden = false;
+    badge.textContent = best >= 85 ? "⭐ " + best + "%" : "أفضل نتيجة: " + best + "%";
   }
 
   /* ---------- Day navigation ---------- */
