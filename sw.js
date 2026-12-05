@@ -1,4 +1,4 @@
-var CACHE = "engdaily-v2";
+var CACHE = "engdaily-v3";
 var ASSETS = [
   "./",
   "./index.html",
