@@ -71,6 +71,7 @@
   /* ---------- Speech recognition ---------- */
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var activeRec = null;
+  var lastEnd = 0;
 
   function normalizeWords(s) {
     return s.toLowerCase()
@@ -208,7 +209,7 @@
     }
     if (window.speechSynthesis) speechSynthesis.cancel();
 
-    var session = { card: card, stopped: false, finalText: "", interim: "", rec: null, mr: null, stream: null, chunks: [], mime: "", ended: false };
+    var session = { card: card, stopped: false, finalText: "", interim: "", rec: null, mr: null, stream: null, chunks: [], mime: "", ended: false, errs: [], liveText: "", restarts: 0 };
     activeRec = session;
 
     result.hidden = true;
@@ -219,9 +220,9 @@
     var old = card.querySelector(".playback"); if (old) old.remove();
 
     function startSR() {
-      if (session.stopped) return;
+      if (session.stopped || session.srActive) return;
       var rec = new SR();
-      session.rec = rec;
+      session.rec = rec; session.srActive = true;
       rec.lang = "en-US";
       rec.continuous = true;
       rec.interimResults = true;
@@ -240,23 +241,27 @@
           } else interim += " " + r[0].transcript;
         }
         session.segFinal = fin; session.segInterim = interim;
-        session.liveText = (session.finalText + " " + fin + " " + interim).trim();
+        session.liveText = (session.finalText + " " + fin + " " + interim).replace(/\s+/g, " ").trim();
       };
       rec.onerror = function (ev) {
         if (ev && ev.error === "not-allowed") { session.denied = true; toast("الميكروفون محظور. فعّل الإذن من إعدادات المتصفح.", 4200); session.stop(); }
         else if (ev && ev.error === "network") { session.netErr = true; }
+        if (ev && ev.error) session.errs.push(ev.error);
       };
       rec.onend = function () {
+        session.srActive = false;
         /* iOS ends recognition on short pauses: bank the text and restart until user taps Stop */
         session.finalText = ((session.finalText + " " + (session.segFinal || "") + " " + (session.segInterim || "")).trim());
         session.segFinal = ""; session.segInterim = "";
-        if (!session.stopped) { setTimeout(startSR, 120); } else { session.srDone = true; maybeFinish(); }
+        if (!session.stopped && session.restarts++ < 30) { setTimeout(startSR, 250); }
+        else if (!session.stopped) { session.stop(); } else { session.srDone = true; maybeFinish(); }
       };
       try { rec.start(); } catch (e) { session.srDone = true; }
     }
 
     function startRecorder() {
-      if (!navigator.mediaDevices || !window.MediaRecorder) { session.mrDone = true; return; }
+      if (session.stopped) { session.mrDone = true; return; }
+      if (!navigator.mediaDevices || !window.MediaRecorder) { session.mrDone = true; startSR(); return; }
       navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
         session.stream = stream;
         if (session.stopped) { stream.getTracks().forEach(function (t) { t.stop(); }); session.mrDone = true; return; }
@@ -264,12 +269,13 @@
         ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].some(function (m) {
           if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mime = m; return true; } return false;
         });
-        try { session.mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e) { session.mrDone = true; return; }
+        try { session.mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e) { session.mrDone = true; startSR(); return; }
         session.mime = session.mr.mimeType || mime;
         session.mr.ondataavailable = function (e) { if (e.data && e.data.size) session.chunks.push(e.data); };
         session.mr.onstop = function () { session.mrDone = true; maybeFinish(); };
         session.mr.start();
-      }).catch(function () { session.mrDone = true; });
+        setTimeout(startSR, 250);
+      }).catch(function () { session.mrDone = true; startSR(); });
     }
 
     session.stop = function () {
@@ -282,7 +288,7 @@
       try { if (session.rec) session.rec.stop(); else session.srDone = true; } catch (e) { session.srDone = true; }
       if (session.stream) session.stream.getTracks().forEach(function (t) { t.stop(); });
       /* safety: never hang */
-      setTimeout(function () { session.srDone = true; session.mrDone = true; maybeFinish(); }, 2500);
+      setTimeout(function () { session.srDone = true; session.mrDone = true; maybeFinish(); }, 5000);
     };
 
     function maybeFinish() {
@@ -292,7 +298,8 @@
       hint.hidden = true;
       micBtn.classList.remove("recording");
       micBtn.textContent = "🎤 سجّل نطقك";
-      var text = (session.finalText || "").replace(/\s+/g, " ").trim();
+      var text = (session.finalText || session.liveText || "").replace(/\s+/g, " ").trim();
+      lastEnd = Date.now();
       if (session.chunks.length) {
         var blob = new Blob(session.chunks, { type: session.mime || "audio/mp4" });
         var au = document.createElement("audio");
@@ -301,14 +308,18 @@
       }
       if (session.denied) return;
       if (!text) {
-        toast(session.netErr ? "التعرف على الصوت يحتاج إنترنت" : "ما قدرت أفهم الصوت. اقترب من الميكروفون وحاول مرة أخرى. تقدر تسمع تسجيلك تحت.", 4200);
+        var why = session.errs.length ? " (" + session.errs.slice(0, 3).join(",") + ")" : "";
+        toast(session.netErr ? "التعرف على الصوت يحتاج إنترنت" : "ما قدرت أفهم الصوت" + why + ". انطق الجملة كاملة بوضوح وحاول مرة أخرى.", 4800);
         return;
       }
       showResult(card, sentence, key, text);
     }
 
-    startSR();
-    startRecorder();
+    /* give iOS time to release the mic after the previous recording */
+    var wait = Math.max(0, 900 - (Date.now() - lastEnd));
+    setTimeout(startRecorder, wait);
+    /* if the mic permission/recorder is slow, start recognition anyway */
+    setTimeout(function () { if (!session.rec && !session.stopped) startSR(); }, wait + 1800);
   }
 
   function showResult(card, sentence, key, heardText) {
