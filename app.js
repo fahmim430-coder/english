@@ -72,6 +72,7 @@
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var activeRec = null;
   var lastEnd = 0;
+  var liveRec = null; /* recognition object currently holding the mic, tracked across sessions */
 
   function normalizeWords(s) {
     return s.toLowerCase()
@@ -209,7 +210,17 @@
     }
     if (window.speechSynthesis) speechSynthesis.cancel();
 
-    var session = { card: card, stopped: false, finalText: "", interim: "", rec: null, mr: null, stream: null, chunks: [], mime: "", ended: false, errs: [], liveText: "", restarts: 0 };
+    /* Full teardown of any recognition still holding the mic. Safari aborts a new
+       recognition that starts before the previous one released the audio session,
+       which is exactly what produced the (aborted) failure on the second sentence. */
+    var teardownWait = 0;
+    if (liveRec) {
+      var prev = liveRec; liveRec = null;
+      try { prev.abort(); } catch (e) {}
+      teardownWait = 700;
+    }
+
+    var session = { card: card, stopped: false, finalText: "", interim: "", rec: null, mr: null, stream: null, chunks: [], mime: "", ended: false, errs: [], liveText: "", restarts: 0, startRetries: 0 };
     activeRec = session;
 
     result.hidden = true;
@@ -221,13 +232,20 @@
 
     function startSR() {
       if (session.stopped || session.srActive) return;
+      /* never overlap recognitions: abort a lingering one from a previous session first */
+      if (liveRec && liveRec._session !== session) {
+        var lingering = liveRec; liveRec = null;
+        try { lingering.abort(); } catch (e) {}
+      }
       var rec = new SR();
+      rec._session = session;
       session.rec = rec; session.srActive = true;
       rec.lang = "en-US";
       rec.continuous = true;
       rec.interimResults = true;
       rec.maxAlternatives = 3;
       rec.onresult = function (ev) {
+        session.startRetries = 0; /* recognition is alive: reset the abort-retry budget */
         var fin = "", interim = "";
         for (var i = 0; i < ev.results.length; i++) {
           var r = ev.results[i];
@@ -244,19 +262,41 @@
         session.liveText = (session.finalText + " " + fin + " " + interim).replace(/\s+/g, " ").trim();
       };
       rec.onerror = function (ev) {
-        if (ev && ev.error === "not-allowed") { session.denied = true; toast("الميكروفون محظور. فعّل الإذن من إعدادات المتصفح.", 4200); session.stop(); }
-        else if (ev && ev.error === "network") { session.netErr = true; }
-        if (ev && ev.error) session.errs.push(ev.error);
+        var code = ev && ev.error;
+        if (!code) return;
+        if (code === "not-allowed") { session.denied = true; toast("الميكروفون محظور. فعّل الإذن من إعدادات المتصفح.", 4200); session.stop(); return; }
+        if (session.stopped) return; /* expected during teardown */
+        if (code === "network") { session.netErr = true; return; }
+        if (code === "aborted" || code === "audio-capture") {
+          /* Safari tore the session down (usually because the previous recording had
+             not fully released the mic): retry a fresh recognition instead of failing. */
+          session.srActive = false;
+          if (liveRec === rec) liveRec = null;
+          rec.__aborted = true;
+          if (session.startRetries++ < 5) { session.retryPending = true; setTimeout(startSR, 650); return; }
+          session.errs.push(code);
+          session.stop(); /* retries exhausted: end the attempt with the reason instead of hanging */
+          return;
+        }
+        session.errs.push(code);
       };
       rec.onend = function () {
+        if (liveRec === rec) liveRec = null;
         session.srActive = false;
         /* iOS ends recognition on short pauses: bank the text and restart until user taps Stop */
         session.finalText = ((session.finalText + " " + (session.segFinal || "") + " " + (session.segInterim || "")).trim());
         session.segFinal = ""; session.segInterim = "";
-        if (!session.stopped && session.restarts++ < 30) { setTimeout(startSR, 250); }
-        else if (!session.stopped) { session.stop(); } else { session.srDone = true; maybeFinish(); }
+        if (!session.stopped && !(rec.__aborted && session.retryPending) && session.restarts++ < 30) { setTimeout(startSR, 250); }
+        else if (!session.stopped && !(rec.__aborted && session.retryPending)) { session.stop(); }
+        else if (!session.stopped) { /* an abort-retry is already scheduled; let it run */ }
+        else { session.srDone = true; maybeFinish(); }
       };
-      try { rec.start(); } catch (e) { session.srDone = true; }
+      try { rec.start(); liveRec = rec; session.retryPending = false; }
+      catch (e) {
+        session.srActive = false;
+        if (!session.stopped && session.startRetries++ < 5) { session.retryPending = true; setTimeout(startSR, 650); }
+        else { session.errs.push("start-failed"); session.stop(); }
+      }
     }
 
     function startRecorder() {
@@ -285,6 +325,7 @@
       micBtn.textContent = "⏳ أحلّل…";
       hint.textContent = "⏳ أحلّل تسجيلك…";
       try { if (session.mr && session.mr.state !== "inactive") session.mr.stop(); else session.mrDone = true; } catch (e) { session.mrDone = true; }
+      if (liveRec && liveRec._session === session) liveRec = null;
       try { if (session.rec) session.rec.stop(); else session.srDone = true; } catch (e) { session.srDone = true; }
       if (session.stream) session.stream.getTracks().forEach(function (t) { t.stop(); });
       /* safety: never hang */
@@ -294,7 +335,8 @@
     function maybeFinish() {
       if (session.ended || !session.srDone || !session.mrDone) return;
       session.ended = true;
-      activeRec = null;
+      if (activeRec === session) activeRec = null;
+      if (liveRec && liveRec._session === session) liveRec = null;
       hint.hidden = true;
       micBtn.classList.remove("recording");
       micBtn.textContent = "🎤 سجّل نطقك";
@@ -317,6 +359,7 @@
 
     /* give iOS time to release the mic after the previous recording */
     var wait = Math.max(0, 900 - (Date.now() - lastEnd));
+    if (teardownWait > wait) wait = teardownWait;
     setTimeout(startRecorder, wait);
     /* if the mic permission/recorder is slow, start recognition anyway */
     setTimeout(function () { if (!session.rec && !session.stopped) startSR(); }, wait + 1800);
