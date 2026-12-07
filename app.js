@@ -399,6 +399,91 @@
     badge.textContent = best >= 85 ? "⭐ " + best + "%" : "أفضل نتيجة: " + best + "%";
   }
 
+  /* ---------- Weekly plan + checklist ---------- */
+  var DAILY_TASKS = [
+    { id: "sentences", txt: "عشر جمل في التطبيق (٢٠ دقيقة). الهدف ٥ جمل فوق ٩٠٪" },
+    { id: "imessage", txt: "رسالة إنجليزي في الآيمسج (٥ دقائق)" },
+    { id: "nora", txt: "مكالمة Nora (١٠ دقائق)، ٣ مرات بالأسبوع" }
+  ];
+  var WEEKLY_TASKS = [
+    { id: "nora3", txt: "٣ مكالمات Nora هذا الأسبوع" },
+    { id: "review", txt: "مراجعة نهاية الأسبوع: أرسل له أصعب جملة في الآيمسج" },
+    { id: "ten", txt: "١٠ جمل جديدة هذا الأسبوع" }
+  ];
+
+  function weekKey(d) {
+    var t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    t.setDate(t.getDate() - ((t.getDay() + 6) % 7) + 3); /* ISO week Thursday */
+    var first = new Date(t.getFullYear(), 0, 4);
+    var week = 1 + Math.round((t - first) / 604800000);
+    return t.getFullYear() + "-W" + week;
+  }
+
+  /* plan checks live in the same localStorage state; daily items reset each day,
+     weekly items reset each ISO week */
+  function planState() {
+    if (!state.plan) state.plan = { dailyDate: "", daily: {}, weekKey: "", weekly: {} };
+    var today = dateKey(new Date());
+    if (state.plan.dailyDate !== today) { state.plan.dailyDate = today; state.plan.daily = {}; }
+    var wk = weekKey(new Date());
+    if (state.plan.weekKey !== wk) { state.plan.weekKey = wk; state.plan.weekly = {}; }
+    return state.plan;
+  }
+
+  function renderCheckList(listEl, tasks, store, counterEl) {
+    listEl.innerHTML = "";
+    var done = 0;
+    tasks.forEach(function (t) {
+      var li = document.createElement("li");
+      li.className = "check-item" + (store[t.id] ? " done" : "");
+      li.dataset.id = t.id;
+      var box = document.createElement("span"); box.className = "box";
+      var txt = document.createElement("span"); txt.className = "txt"; txt.textContent = t.txt;
+      li.appendChild(box); li.appendChild(txt);
+      listEl.appendChild(li);
+      if (store[t.id]) done++;
+    });
+    counterEl.textContent = done + "/" + tasks.length;
+  }
+
+  function renderPlan() {
+    var plan = planState();
+    saveState();
+    renderCheckList(document.getElementById("daily-list"), DAILY_TASKS, plan.daily, document.getElementById("daily-done"));
+    renderCheckList(document.getElementById("weekly-list"), WEEKLY_TASKS, plan.weekly, document.getElementById("weekly-done"));
+  }
+
+  function bindCheckList(listEl, tasks, getStore) {
+    listEl.addEventListener("click", function (ev) {
+      var li = ev.target.closest ? ev.target.closest(".check-item") : null;
+      if (!li) return;
+      var store = getStore();
+      store[li.dataset.id] = !store[li.dataset.id];
+      saveState();
+      li.classList.toggle("done", !!store[li.dataset.id]);
+      var done = 0;
+      tasks.forEach(function (t) { if (store[t.id]) done++; });
+      listEl.parentElement.querySelector("small").textContent = done + "/" + tasks.length;
+    });
+  }
+  bindCheckList(document.getElementById("daily-list"), DAILY_TASKS, function () { return planState().daily; });
+  bindCheckList(document.getElementById("weekly-list"), WEEKLY_TASKS, function () { return planState().weekly; });
+
+  var planOpen = false;
+  var planToggleBtn = document.getElementById("plan-toggle");
+  planToggleBtn.addEventListener("click", function () {
+    planOpen = !planOpen;
+    if (activeRec) { activeRec.stop(); }
+    document.getElementById("plan").hidden = !planOpen;
+    ["daybar", "day-progress", "cards", "empty-state", "stats-bar"].forEach(function (id) {
+      document.getElementById(id).hidden = planOpen;
+    });
+    if (!planOpen) { document.getElementById("empty-state").hidden = !(DAYS[viewDay] == null); }
+    planToggleBtn.textContent = planOpen ? "🔙 الجمل" : "📋 خطتي";
+    if (planOpen) renderPlan();
+    window.scrollTo(0, 0);
+  });
+
   /* ---------- Day navigation ---------- */
   document.getElementById("prev-day").addEventListener("click", function () {
     if (viewDay > 0) { viewDay--; render(); }
