@@ -105,3 +105,49 @@ body {
 }
 
 .playback{width:100%;margin-top:10px;height:40px}
+
+/* ---------- Weekly plan view ---------- */
+.plan-toggle {
+  background: rgba(255,255,255,.15); color: #fff; border: none; border-radius: 20px;
+  padding: 6px 12px; font-family: inherit; font-weight: 700; font-size: .9rem; cursor: pointer;
+}
+.plan-toggle:active { transform: scale(.95); }
+#plan { padding: 14px 14px 0; display: flex; flex-direction: column; gap: 14px; }
+.plan-title { color: var(--green); font-size: 1.3rem; margin-bottom: 8px; }
+.plan-intro { color: var(--muted); line-height: 1.7; margin-bottom: 10px; }
+.plan-h { color: var(--green); font-size: 1.1rem; margin-bottom: 10px; }
+.plan-h small { color: var(--muted); font-weight: 400; font-size: .85rem; }
+.check-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.check-item {
+  display: flex; align-items: center; gap: 10px; background: #f2f7f3;
+  border-radius: 12px; padding: 12px; cursor: pointer; font-weight: 600; line-height: 1.5;
+}
+.check-item .box {
+  width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--green2);
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  background: #fff; font-size: 1rem; color: #fff;
+}
+.check-item.done { background: #e2f2e7; color: var(--muted); }
+.check-item.done .txt { text-decoration: line-through; }
+.check-item.done .box { background: var(--green2); }
+.check-item.done .box::after { content: "✓"; }
+.check-item:active { transform: scale(.98); }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat-cell { background: #f2f7f3; border-radius: 12px; padding: 10px; font-size: .92rem; line-height: 1.5; }
+.stat-cell b { display: block; color: var(--green); margin-bottom: 2px; }
+.plan-item { display: flex; gap: 12px; margin-bottom: 12px; align-items: flex-start; }
+.plan-item .num { margin-top: 2px; }
+.plan-item .txt b { display: block; margin-bottom: 2px; }
+.plan-item .txt p { color: var(--muted); font-size: .95rem; line-height: 1.6; }
+.plan-ol { margin: 8px 20px 10px 0; line-height: 1.9; }
+.english-lines {
+  direction: ltr; text-align: left; background: #f6f8f6; border-radius: 12px;
+  padding: 12px; font-weight: 600; line-height: 1.9; margin: 10px 0; font-size: .95rem;
+}
+.plan-note { background: #fdf6e3; border-radius: 12px; padding: 12px; color: #7a5b00; font-size: .92rem; line-height: 1.6; margin-top: 10px; }
+.nora-btn {
+  display: inline-block; background: var(--green); color: #fff; text-decoration: none;
+  border-radius: 12px; padding: 10px 16px; font-weight: 700; margin-top: 8px;
+}
+.nora-btn:active { transform: scale(.96); }
+.muted-line { color: var(--muted); font-size: .85rem; margin-top: 10px; }
