@@ -18,6 +18,7 @@
 <header id="topbar">
   <div class="brand">إنجليزي يومي</div>
   <div class="top-stats">
+    <button id="plan-toggle" class="plan-toggle" type="button">📋 خطتي</button>
     <span id="streak-pill" title="أيام متتالية">🔥 <b id="streak-num">0</b></span>
     <span id="progress-pill" title="تقدم اليوم"><b id="done-num">0</b>/10</span>
   </div>
@@ -36,6 +37,74 @@
   <p>وصلت لنهاية الدروس المتوفرة 🎉</p>
   <p class="muted">دروس جديدة تنضاف قريباً.</p>
 </div>
+
+<main id="plan" hidden>
+  <section class="card">
+    <h1 class="plan-title">خطتك لتعلم الإنجليزي 📋</h1>
+    <p class="plan-intro">٣ أدوات جاهزة عندك، ٣٠ دقيقة باليوم. هدفك واضح: إنجليزي يخدمك في شغلك بالسعودية: ردود الضيوف وتواصلك مع الإدارة. والقاعدة الذهبية: كل يوم شوي، ولا يوم ينقطع.</p>
+  </section>
+
+  <section class="card">
+    <h2 class="plan-h">✅ مهام اليوم <small id="daily-done"></small></h2>
+    <ul class="check-list" id="daily-list"></ul>
+  </section>
+
+  <section class="card">
+    <h2 class="plan-h">🗓️ مهام الأسبوع <small id="weekly-done"></small></h2>
+    <ul class="check-list" id="weekly-list"></ul>
+  </section>
+
+  <section class="card">
+    <h2 class="plan-h">وين أنت الحين</h2>
+    <div class="stat-grid">
+      <div class="stat-cell"><b>مستواك</b>مبتدئ، وتعرف أساسيات بسيطة</div>
+      <div class="stat-cell"><b>الهدف</b>إنجليزي شغل: ضيوف، حالات، وإدارة</div>
+      <div class="stat-cell"><b>الوقت اليومي</b>حوالي ٣٠ دقيقة، مقسمة</div>
+      <div class="stat-cell"><b>القاعدة الذهبية</b>كل يوم شوي، ولا يوم ينقطع</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="plan-h">أدواتك الثلاث ودور كل وحدة</h2>
+    <div class="plan-item"><span class="num">1</span><div class="txt"><b>تطبيقك للإنجليزي</b><p>عشر جمل يومية بمعناها العربي وصوتها، تسجل نطقك وتحصل تقييم لكل كلمة. يبني لك المفردات والنطق الصح.</p></div></div>
+    <div class="plan-item"><span class="num">2</span><div class="txt"><b>ثريد الآيمسج بيني وبينك</b><p>محادثة إنجليزي فقط، تكتب لي متى ما بغيت وأرد عليك صوت عشان تتعود على السمع. يدربك على الكتابة والرد بدون ضغط.</p></div></div>
+    <div class="plan-item"><span class="num">3</span><div class="txt"><b>Nora AI</b><p>مكالمة فيديو حية مع شخصية ذكاء اصطناعي، تسمعك وترد عليك بنفس اللحظة، إنجليزي فقط. تكسر حاجز الخوف من الكلام المباشر، وهذا أصعب جزء وأهم جزء.</p><a class="nora-btn" href="https://app.nuancelabs.ai/nora" target="_blank" rel="noopener">🎥 فتح Nora</a></div></div>
+  </section>
+
+  <section class="card">
+    <h2 class="plan-h">أسبوعك، يوم بيوم</h2>
+    <div class="plan-item"><span class="num">1</span><div class="txt"><b>كل يوم: عشر جمل في تطبيقك</b><p>حوالي عشرين دقيقة. اسمع الجملة، رددها، سجل نطقك. هدفك خمس جمل على الأقل فوق ٩٠٪ قبل ما تنام.</p></div></div>
+    <div class="plan-item"><span class="num">2</span><div class="txt"><b>ثلاث مرات بالأسبوع: مكالمة Nora</b><p>عشر دقائق، بعد ما تخلص جملك. اختر موضوع من مواضيع الشغل تحت وتكلم فيه، حتى لو بجمل قصيرة وغلط.</p></div></div>
+    <div class="plan-item"><span class="num">3</span><div class="txt"><b>كل يوم: رسالة إنجليزي في الآيمسج</b><p>خمس دقائق. جملتين عن يومك كفاية، وأنا أصحح لك وأرد عليك صوت. الغلط هنا عادي، هذا مكان التمرين.</p></div></div>
+    <div class="plan-item"><span class="num">4</span><div class="txt"><b>نهاية الأسبوع: مراجعة ربع ساعة</b><p>افتح درجاتك في التطبيق، واكتب لي في الآيمسج وش أصعب جملة أو كلمة عليك، وأنا أركز عليها في جمل الأسبوع الجاي.</p></div></div>
+  </section>
+
+  <section class="card">
+    <h2 class="plan-h">مواضيع مكالمات Nora</h2>
+    <p class="plan-intro">كل مكالمة اختر موقف واحد من شغلك وتكلمه معها. هذي مواقف تعيشها فعلاً، فالكلام اللي تتعلمه فيها يلزق:</p>
+    <ol class="plan-ol">
+      <li>ضيف متضايق من تأخر رحلة وتحاول تهدّيه وتشرح له الوضع.</li>
+      <li>ضيف يبي يغيّر مقعده أو يعدّل حجزه.</li>
+      <li>حقيبة ضائعة والضيف يسألك وش الإجراء.</li>
+      <li>تشرح لزميل جديد في الفريق وش يسوي في حالة معينة.</li>
+      <li>تعريف بسيط عنك وعن شغلك: who you are and what you do.</li>
+    </ol>
+    <p class="plan-intro">ولو ما عرفت تبدأ، ابدأ بوحدة من هالجمل حرفيًا:</p>
+    <div class="english-lines" dir="ltr">Hi Nora, I work at the airport. Can we practice a guest conversation?<br>You are a guest and your flight is delayed. I will help you.<br>Please speak slowly and correct my mistakes.</div>
+    <a class="nora-btn" href="https://app.nuancelabs.ai/nora" target="_blank" rel="noopener">🎥 فتح Nora</a>
+    <div class="plan-note">🔒 تذكير خصوصية: مكالمات Nora مسجلة عندهم، فتمرن بمواقف عامة ولا تذكر فيها أسماء ضيوف أو بيانات شغل خاصة.</div>
+  </section>
+
+  <section class="card">
+    <h2 class="plan-h">كيف تعرف أنك تتقدم</h2>
+    <div class="plan-item"><span class="num">1</span><div class="txt"><b>درجات النطق في التطبيق</b><p>الأسبوع الأول هدفك ٨٠٪ على أغلب الجمل، وبعدها نرفعها إلى ٩٠٪ وأكثر.</p></div></div>
+    <div class="plan-item"><span class="num">2</span><div class="txt"><b>الجمل المحفوظة</b><p>عشر جمل جديدة كل أسبوع، يعني حوالي أربعين جملة بعد أول شهر.</p></div></div>
+    <div class="plan-item"><span class="num">3</span><div class="txt"><b>مدة محادثة Nora</b><p>ابدأ بثلاث دقائق متواصلة كلام، ووصل إلى عشر دقائق بنهاية الشهر.</p></div></div>
+    <div class="plan-item"><span class="num">4</span><div class="txt"><b>رسالة صوتية شهرية لي</b><p>مرة في الشهر أرسل لي رسالة صوتية بالإنجليزي تلخص فيها أسبوعك، ونقارنها باللي قبلها.</p></div></div>
+    <div class="plan-note">💪 اللي يفرق فعلاً: الثبات هو السر، مو عدد الساعات. ربع ساعة كل يوم لمدة شهر أقوى من خمس ساعات مرة واحدة. وإذا ضغط عليك الدوام، سوّ الجزء الأصغر: رسالة الآيمسج بس، ولا تقطع السلسلة.</div>
+    <p class="muted-line">أُعدت في ٧ ديسمبر ٢٠٢٦. متى ما تغير جدولك أو مستواك، قول لي وأنا أعدل الخطة.</p>
+  </section>
+</main>
 
 <footer id="stats-bar">
   <span>جمل تدربت عليها: <b id="total-practiced">0</b></span>
