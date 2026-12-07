@@ -1,4 +1,5 @@
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
 :root {
   --green: #0f5132; --green2: #157347; --bg: #f4f6f4; --card: #ffffff;
   --text: #1c2b22; --muted: #6b7d72; --accent: #d4a017;
