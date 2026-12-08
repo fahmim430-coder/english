@@ -4,12 +4,12 @@ window.ENGLISH_DAYS = [
   title: "التحيات والتعارف",
   sentences: [
     { en: "Good morning, how are you today?", ar: "صباح الخير، كيف حالك اليوم؟" },
-    { en: "My name is Fahmi, nice to meet you.", ar: "اسمي فهمي، سعيد بلقائك." },
-    { en: "I am from Jeddah, in Saudi Arabia.", ar: "أنا من جدة، في المملكة العربية السعودية." },
+    { en: "My name is Omar, nice to meet you.", ar: "اسمي عمر، سعيد بلقائك." },
+    { en: "I am from a big city.", ar: "أنا من مدينة كبيرة." },
     { en: "How was your weekend?", ar: "كيف كانت عطلتك الأسبوعية؟" },
     { en: "It is nice to see you again.", ar: "سعيد برؤيتك مرة أخرى." },
     { en: "What do you do for work?", ar: "ما هو عملك؟" },
-    { en: "I work as a support supervisor.", ar: "أعمل كمشرف دعم." },
+    { en: "I work in an office near home.", ar: "أعمل في مكتب قريب من البيت." },
     { en: "Have a great day!", ar: "أتمنى لك يوماً سعيداً!" },
     { en: "See you tomorrow, take care.", ar: "أراك غداً، اعتنِ بنفسك." },
     { en: "Thank you for your help today.", ar: "شكراً لمساعدتك اليوم." }
@@ -19,7 +19,7 @@ window.ENGLISH_DAYS = [
   title: "عن نفسك",
   sentences: [
     { en: "I am thirty seven years old.", ar: "عمري سبعة وثلاثون سنة." },
-    { en: "I am married and I live in Jeddah.", ar: "أنا متزوج وأسكن في جدة." },
+    { en: "I live with my family in a nice neighborhood.", ar: "أسكن مع عائلتي في حي جميل." },
     { en: "I am learning English for my job.", ar: "أتعلم الإنجليزية من أجل عملي." },
     { en: "I like drinking coffee in the morning.", ar: "أحب شرب القهوة في الصباح." },
     { en: "I go to the gym three times a week.", ar: "أذهب إلى النادي ثلاث مرات في الأسبوع." },
@@ -275,7 +275,7 @@ window.ENGLISH_DAYS = [
   sentences: [
     { en: "It is very hot today.", ar: "الجو حار جداً اليوم." },
     { en: "It will rain tomorrow evening.", ar: "ستمطر غداً مساءً." },
-    { en: "I love the winter in Jeddah.", ar: "أحب الشتاء في جدة." },
+    { en: "I love the winter this year.", ar: "أحب الشتاء هذه السنة." },
     { en: "The weather is nice and cool now.", ar: "الجو جميل ومعتدل الآن." },
     { en: "Summer here is long and hot.", ar: "الصيف هنا طويل وحار." },
     { en: "Do not forget your jacket, it is cold.", ar: "لا تنسَ جاكيتك، الجو بارد." },
@@ -303,7 +303,7 @@ window.ENGLISH_DAYS = [
 {
   title: "المكالمات الهاتفية",
   sentences: [
-    { en: "Hello, this is Fahmi speaking.", ar: "مرحباً، معك فهمي." },
+    { en: "Hello, this is Omar speaking.", ar: "مرحباً، معك عمر." },
     { en: "Can I speak to the manager, please?", ar: "هل يمكنني التحدث مع المدير، من فضلك؟" },
     { en: "Sorry, he is not available right now.", ar: "عذراً، هو غير متاح حالياً." },
     { en: "Can I take a message?", ar: "هل أأخذ رسالة؟" },
