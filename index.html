@@ -137,6 +137,11 @@
       <button class="btn retry" type="button">🔁 حاول مرة أخرى</button>
     </div>
     <div class="recording-hint" hidden>🎙️ أستمع إليك… انطق الجملة الآن</div>
+    <div class="fallback" hidden>
+      <p class="fb-msg">ما قدرت أسمعك. سفاري على iOS 27 فيه خلل معروف عند آبل: التعرف على الصوت يشتغل أول مرة بس في كل تبويب. أغلق التبويب وافتح التطبيق من جديد، أو انطق الجملة هنا بزر المايك 🎙 في لوحة المفاتيح وبتتقيّم مباشرة:</p>
+      <textarea class="fb-input" dir="ltr" rows="2" placeholder="Speak or type the sentence in English"></textarea>
+      <button class="btn fb-score" type="button">✅ قيّم نطقي</button>
+    </div>
   </section>
 </template>
 
