@@ -73,6 +73,16 @@
   var activeRec = null;
   var lastEnd = 0;
   var liveRec = null; /* recognition object currently holding the mic, tracked across sessions */
+  var IS_IOS = window.__FORCE_IOS || /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var DEBUG = /[?&]debug=1/.test(location.search);
+  var dbgEl = null;
+  function dbg(msg) {
+    if (!DEBUG) return;
+    if (!dbgEl) { dbgEl = document.createElement("div"); dbgEl.id = "dbg-log"; document.body.appendChild(dbgEl); }
+    var t = new Date();
+    dbgEl.textContent += ("0" + t.getMinutes()).slice(-2) + ":" + ("0" + t.getSeconds()).slice(-2) + " " + msg + "\n";
+    dbgEl.scrollTop = dbgEl.scrollHeight;
+  }
 
   function normalizeWords(s) {
     return s.toLowerCase()
@@ -157,6 +167,14 @@
       var micBtn = card.querySelector(".mic");
       micBtn.addEventListener("click", function () { practice(card, micBtn, s, key); });
       card.querySelector(".retry").addEventListener("click", function () { practice(card, micBtn, s, key); });
+      card.querySelector(".fb-score").addEventListener("click", function () {
+        var input = card.querySelector(".fb-input");
+        var t = (input.value || "").trim();
+        if (!t) { toast("انطق أو اكتب الجملة أولاً"); return; }
+        card.querySelector(".fallback").hidden = true;
+        input.value = "";
+        showResult(card, s, key, t);
+      });
 
       cardsEl.appendChild(node);
     });
@@ -196,6 +214,11 @@
   }
 
   /* ---------- Practice flow ---------- */
+  function showFallback(card) {
+    var fb = card.querySelector(".fallback");
+    if (fb) fb.hidden = false;
+  }
+
   function practice(card, micBtn, sentence, key) {
     var hint = card.querySelector(".recording-hint");
     var result = card.querySelector(".result");
@@ -209,10 +232,15 @@
       return;
     }
     if (window.speechSynthesis) speechSynthesis.cancel();
+    /* a playing <audio> element breaks the next recognition on iOS (WebKit bug 321436) */
+    document.querySelectorAll("audio.playback").forEach(function (a) {
+      try { a.pause(); } catch (e) {}
+      try { a.removeAttribute("src"); a.load(); } catch (e) {}
+    });
+    dbg("practice: start card " + key);
 
     /* Full teardown of any recognition still holding the mic. Safari aborts a new
-       recognition that starts before the previous one released the audio session,
-       which is exactly what produced the (aborted) failure on the second sentence. */
+       recognition that starts before the previous one released the audio session. */
     var teardownWait = 0;
     if (liveRec) {
       var prev = liveRec; liveRec = null;
@@ -220,10 +248,11 @@
       teardownWait = 700;
     }
 
-    var session = { card: card, stopped: false, finalText: "", interim: "", rec: null, mr: null, stream: null, chunks: [], mime: "", ended: false, errs: [], liveText: "", restarts: 0, startRetries: 0 };
+    var session = { card: card, stopped: false, finalText: "", rec: null, mr: null, stream: null, chunks: [], mime: "", ended: false, errs: [], liveText: "", restarts: 0, startRetries: 0, heardAnySound: false };
     activeRec = session;
 
     result.hidden = true;
+    var fb0 = card.querySelector(".fallback"); if (fb0) fb0.hidden = true;
     hint.hidden = false;
     hint.textContent = "🎙️ يسجّل… انطق الجملة ثم اضغط إيقاف";
     micBtn.classList.add("recording");
@@ -244,7 +273,14 @@
       rec.continuous = true;
       rec.interimResults = true;
       rec.maxAlternatives = 3;
+      rec.onstart = function () { dbg("sr: start"); };
+      rec.onaudiostart = function () { dbg("sr: audiostart"); };
+      /* iOS 27 deaf sessions fire start+audiostart but never soundstart (WebKit 326069),
+         so soundstart/speechstart/result are the "alive" signals */
+      rec.onsoundstart = function () { session.heardAnySound = true; dbg("sr: soundstart"); };
+      rec.onspeechstart = function () { session.heardAnySound = true; dbg("sr: speechstart"); };
       rec.onresult = function (ev) {
+        session.heardAnySound = true;
         session.startRetries = 0; /* recognition is alive: reset the abort-retry budget */
         var fin = "", interim = "";
         for (var i = 0; i < ev.results.length; i++) {
@@ -260,9 +296,11 @@
         }
         session.segFinal = fin; session.segInterim = interim;
         session.liveText = (session.finalText + " " + fin + " " + interim).replace(/\s+/g, " ").trim();
+        dbg("sr: result " + session.liveText.length + " chars");
       };
       rec.onerror = function (ev) {
         var code = ev && ev.error;
+        dbg("sr: error " + code);
         if (!code) return;
         if (code === "not-allowed") { session.denied = true; toast("الميكروفون محظور. فعّل الإذن من إعدادات المتصفح.", 4200); session.stop(); return; }
         if (session.stopped) return; /* expected during teardown */
@@ -281,19 +319,23 @@
         session.errs.push(code);
       };
       rec.onend = function () {
+        dbg("sr: end");
         if (liveRec === rec) liveRec = null;
         session.srActive = false;
         /* iOS ends recognition on short pauses: bank the text and restart until user taps Stop */
         session.finalText = ((session.finalText + " " + (session.segFinal || "") + " " + (session.segInterim || "")).trim());
         session.segFinal = ""; session.segInterim = "";
-        if (!session.stopped && !(rec.__aborted && session.retryPending) && session.restarts++ < 30) { setTimeout(startSR, 250); }
-        else if (!session.stopped && !(rec.__aborted && session.retryPending)) { session.stop(); }
+        var skip = rec.__aborted && session.retryPending;
+        rec.__aborted = false;
+        if (!session.stopped && !skip && session.restarts++ < 30) { setTimeout(startSR, 250); }
+        else if (!session.stopped && !skip) { session.stop(); }
         else if (!session.stopped) { /* an abort-retry is already scheduled; let it run */ }
         else { session.srDone = true; maybeFinish(); }
       };
       try { rec.start(); liveRec = rec; session.retryPending = false; }
       catch (e) {
         session.srActive = false;
+        try { rec.abort(); } catch (e2) {}
         if (!session.stopped && session.startRetries++ < 5) { session.retryPending = true; setTimeout(startSR, 650); }
         else { session.errs.push("start-failed"); session.stop(); }
       }
@@ -301,7 +343,9 @@
 
     function startRecorder() {
       if (session.stopped) { session.mrDone = true; return; }
-      if (!navigator.mediaDevices || !window.MediaRecorder) { session.mrDone = true; startSR(); return; }
+      /* On iOS the extra getUserMedia track gets muted during recognition and its
+         playback element breaks the next session: skip the recorder there entirely */
+      if (IS_IOS || !navigator.mediaDevices || !window.MediaRecorder) { session.mrDone = true; startSR(); return; }
       navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
         session.stream = stream;
         if (session.stopped) { stream.getTracks().forEach(function (t) { t.stop(); }); session.mrDone = true; return; }
@@ -321,6 +365,7 @@
     session.stop = function () {
       if (session.stopped) return;
       session.stopped = true;
+      dbg("practice: stop");
       micBtn.classList.remove("recording");
       micBtn.textContent = "⏳ أحلّل…";
       hint.textContent = "⏳ أحلّل تسجيلك…";
@@ -341,8 +386,9 @@
       micBtn.classList.remove("recording");
       micBtn.textContent = "🎤 سجّل نطقك";
       var text = (session.finalText || session.liveText || "").replace(/\s+/g, " ").trim();
+      dbg("practice: finish, heardAnySound=" + session.heardAnySound + ", text " + text.length + " chars, errs=" + session.errs.join(","));
       lastEnd = Date.now();
-      if (session.chunks.length) {
+      if (session.chunks.length && !IS_IOS) {
         var blob = new Blob(session.chunks, { type: session.mime || "audio/mp4" });
         var au = document.createElement("audio");
         au.className = "playback"; au.controls = true; au.src = URL.createObjectURL(blob);
@@ -350,6 +396,10 @@
       }
       if (session.denied) return;
       if (!text) {
+        /* iOS 27 WebKit regression (bug 326069): after the first recognition session in a
+           tab the recognizer receives silent audio - soundstart never fires. Offer the
+           keyboard-dictation fallback instead of a dead-end error toast. */
+        if (IS_IOS && !session.heardAnySound && !session.netErr) { showFallback(card); return; }
         var why = session.errs.length ? " (" + session.errs.slice(0, 3).join(",") + ")" : "";
         toast(session.netErr ? "التعرف على الصوت يحتاج إنترنت" : "ما قدرت أفهم الصوت" + why + ". انطق الجملة كاملة بوضوح وحاول مرة أخرى.", 4800);
         return;
