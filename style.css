@@ -152,3 +152,17 @@ body {
 }
 .nora-btn:active { transform: scale(.96); }
 .muted-line { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+
+/* ---------- iOS deaf-recognition fallback + debug ---------- */
+.fallback { margin-top: 12px; background: #fdf6e3; border-radius: 12px; padding: 12px; }
+.fb-msg { color: #7a5b00; font-size: .92rem; line-height: 1.7; margin-bottom: 8px; }
+.fb-input {
+  width: 100%; border: 2px solid var(--green2); border-radius: 10px; padding: 10px;
+  font-family: inherit; font-size: 1.05rem; direction: ltr; text-align: left; resize: none;
+}
+.fb-score { width: 100%; margin-top: 8px; background: var(--green); color: #fff; }
+#dbg-log {
+  position: fixed; left: 8px; right: 8px; bottom: 8px; max-height: 34vh; overflow-y: auto;
+  background: rgba(0,0,0,.85); color: #8f8; font: 12px/1.6 monospace; direction: ltr;
+  text-align: left; padding: 8px; border-radius: 10px; z-index: 99; white-space: pre-wrap;
+}
