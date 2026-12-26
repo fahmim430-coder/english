@@ -166,3 +166,40 @@ body {
   background: rgba(0,0,0,.85); color: #8f8; font: 12px/1.6 monospace; direction: ltr;
   text-align: left; padding: 8px; border-radius: 10px; z-index: 99; white-space: pre-wrap;
 }
+
+/* Daily stories and section navigation */
+#section-nav {
+  display: flex; gap: 6px; margin: 12px 14px 2px; padding: 4px;
+  background: #e5ede7; border-radius: 14px;
+}
+#section-nav button {
+  flex: 1; min-height: 44px; color: var(--green); background: transparent;
+  border: 0; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer;
+}
+#section-nav button[aria-current] { color: #fff; background: var(--green); }
+#stories { display: grid; gap: 12px; padding: 14px 14px 0; }
+.story-intro { border-inline-start: 4px solid var(--green2); }
+.story-level {
+  display: inline-block; padding: 3px 11px; border-radius: 20px; color: var(--green);
+  background: #e8f0ea; font-size: .82rem; font-weight: 700;
+}
+.story-level bdi { margin-inline-start: 4px; }
+#story-heading { color: var(--green); font-size: 1.28rem; margin: 8px 0 4px; }
+.story-hint { color: #4e6055; line-height: 1.65; font-size: .92rem; }
+#story-days { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; text-align: center; }
+#story-date { color: var(--green); font-size: .92rem; min-height: 1.35em; }
+#story-today {
+  min-height: 36px; padding: 4px 8px; font: inherit; font-size: .81rem; font-weight: 600;
+  color: var(--green); border: 0; background: transparent; text-decoration: underline; cursor: pointer;
+}
+#story-today:disabled { visibility: hidden; }
+#story-status { line-height: 1.6; text-align: center; color: #4e6055; }
+#story-status:empty { display: none; }
+#story-list { display: grid; gap: 14px; }
+.story-card .num { background: #e8f0ea; color: var(--green); }
+.story-card .card-head { justify-content: flex-end; }
+.story-title, .story-text { text-align: left; }
+.story-title { font-size: 1.22rem; line-height: 1.3; color: var(--green); margin-bottom: 8px; }
+.story-text { font-size: 1.04rem; line-height: 1.68; }
+.story-card audio { width: 100%; display: block; height: 44px; margin-top: 14px; }
+.story-audio-error { margin-top: 8px; font-size: .9rem; color: var(--bad); }

@@ -1,10 +1,11 @@
-var CACHE = "engdaily-v8";
+var CACHE = "engdaily-v9";
 var ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
   "./data.js",
+  "./story-player.js",
   "./manifest.webmanifest","./icon.svg"
 ];
 self.addEventListener("install", function (e) {

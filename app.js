@@ -519,20 +519,50 @@
   bindCheckList(document.getElementById("daily-list"), DAILY_TASKS, function () { return planState().daily; });
   bindCheckList(document.getElementById("weekly-list"), WEEKLY_TASKS, function () { return planState().weekly; });
 
-  var planOpen = false;
-  var planToggleBtn = document.getElementById("plan-toggle");
-  planToggleBtn.addEventListener("click", function () {
-    planOpen = !planOpen;
-    if (activeRec) { activeRec.stop(); }
-    document.getElementById("plan").hidden = !planOpen;
-    ["daybar", "day-progress", "cards", "empty-state", "stats-bar"].forEach(function (id) {
-      document.getElementById(id).hidden = planOpen;
+  var currentView = "sentences";
+  var viewButtons = {
+    sentences: document.getElementById("sentences-toggle"),
+    stories: document.getElementById("stories-toggle"),
+    plan: document.getElementById("plan-toggle")
+  };
+  function route() {
+    var hash = location.hash.slice(1);
+    return hash === "stories" || hash === "plan" ? hash : "sentences";
+  }
+  function showView(view) {
+    if (view === currentView) return;
+    if (activeRec) activeRec.stop();
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    if (currentView === "stories" && window.EnglishStories) window.EnglishStories.hide();
+    if (currentView === "sentences") {
+      cardsEl.querySelectorAll("audio.playback").forEach(function (audio) { audio.pause(); });
+    }
+    currentView = view;
+    var lessons = view === "sentences";
+    ["daybar", "day-progress", "cards", "stats-bar"].forEach(function (id) {
+      document.getElementById(id).hidden = !lessons;
     });
-    if (!planOpen) { document.getElementById("empty-state").hidden = !(DAYS[viewDay] == null); }
-    planToggleBtn.textContent = planOpen ? "🔙 الجمل" : "📋 خطتي";
-    if (planOpen) renderPlan();
+    document.getElementById("empty-state").hidden = !lessons || DAYS[viewDay] != null;
+    document.getElementById("stories").hidden = view !== "stories";
+    document.getElementById("plan").hidden = view !== "plan";
+    Object.keys(viewButtons).forEach(function (key) {
+      if (view === key) viewButtons[key].setAttribute("aria-current", "page");
+      else viewButtons[key].removeAttribute("aria-current");
+    });
+    if (view === "stories" && window.EnglishStories) window.EnglishStories.show();
+    if (view === "plan") renderPlan();
     window.scrollTo(0, 0);
+  }
+  Object.keys(viewButtons).forEach(function (view) {
+    viewButtons[view].addEventListener("click", function () {
+      if (view === currentView) return;
+      var hash = view === "sentences" ? "" : "#" + view;
+      history.pushState(null, "", location.pathname + location.search + hash);
+      showView(view);
+    });
   });
+  window.addEventListener("popstate", function () { showView(route()); });
+  window.addEventListener("hashchange", function () { showView(route()); });
 
   /* ---------- Day navigation ---------- */
   document.getElementById("prev-day").addEventListener("click", function () {
@@ -548,4 +578,5 @@
   }
 
   render();
+  showView(route());
 })();

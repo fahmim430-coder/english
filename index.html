@@ -18,11 +18,16 @@
 <header id="topbar">
   <div class="brand">إنجليزي يومي</div>
   <div class="top-stats">
-    <button id="plan-toggle" class="plan-toggle" type="button">📋 خطتي</button>
     <span id="streak-pill" title="أيام متتالية">🔥 <b id="streak-num">0</b></span>
     <span id="progress-pill" title="تقدم اليوم"><b id="done-num">0</b>/10</span>
   </div>
 </header>
+
+<nav id="section-nav" aria-label="أقسام التطبيق">
+  <button id="sentences-toggle" type="button" aria-controls="cards" aria-current="page">الجمل</button>
+  <button id="stories-toggle" type="button" aria-controls="stories">القصص</button>
+  <button id="plan-toggle" type="button" aria-controls="plan">خطتي</button>
+</nav>
 
 <nav id="daybar">
   <button id="prev-day" class="day-btn" aria-label="اليوم السابق">‹</button>
@@ -37,6 +42,35 @@
   <p>وصلت لنهاية الدروس المتوفرة 🎉</p>
   <p class="muted">دروس جديدة تنضاف قريباً.</p>
 </div>
+
+<main id="stories" hidden>
+  <section class="card story-intro" aria-labelledby="story-heading">
+    <span class="story-level">المستوى الأول <bdi>A1</bdi></span>
+    <h1 id="story-heading">قصص إنجليزية قصيرة</h1>
+    <p class="story-hint">ثلاث قصص في اليوم. اقرأ القصة واسمعها بنطق واضح وبطيء.</p>
+  </section>
+  <nav id="story-days" aria-label="أيام القصص">
+    <button id="story-prev" type="button" class="day-btn" aria-label="قصص اليوم السابق" disabled>›</button>
+    <div id="story-date-wrap">
+      <h2 id="story-date" aria-live="polite"></h2>
+      <button id="story-today" type="button" disabled>أحدث القصص</button>
+    </div>
+    <button id="story-next" type="button" class="day-btn" aria-label="قصص اليوم التالي" disabled>‹</button>
+  </nav>
+  <p id="story-status" role="status"></p>
+  <button id="story-retry" class="btn" type="button" hidden>حاول مرة ثانية</button>
+  <div id="story-list"></div>
+</main>
+
+<template id="story-tpl">
+  <article class="card story-card">
+    <div class="card-head"><span class="num"></span></div>
+    <h3 class="story-title" lang="en" dir="ltr"></h3>
+    <p class="story-text" lang="en" dir="ltr"></p>
+    <audio controls preload="metadata" dir="ltr"></audio>
+    <p class="story-audio-error" hidden>ما قدرنا نشغّل الصوت. ارجع للقصة وحاول مرة ثانية.</p>
+  </article>
+</template>
 
 <main id="plan" hidden>
   <section class="card">
@@ -148,6 +182,7 @@
 <div id="toast" hidden></div>
 
 <script src="data.js"></script>
+<script src="story-player.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
